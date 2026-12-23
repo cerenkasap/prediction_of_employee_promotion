@@ -138,7 +138,7 @@ The live API runs on a small cloud server. To put a new release online, run [`de
 
 ## Data
 
-The data comes from Kaggle: 54,808 past employees with a promotion result, and 23,490 current employees without one. Several Kaggle pages host versions of this dataset, and I no longer know which one I downloaded. [This one](https://www.kaggle.com/muhammadimran112233/employees-evaluation-for-promotion) appears to be the same data, based on a [published analysis](https://rstudio-pubs-static.s3.amazonaws.com/823013_f17bfacebea440259b61cc19597ee29a.html) of it with the same columns and row counts.
+The data comes from Kaggle: 54,808 past employees with a promotion result, and 23,490 current employees without one. Several copies of this dataset exist there. [This one](https://www.kaggle.com/muhammadimran112233/employees-evaluation-for-promotion) appears to match, based on a [published analysis](https://rstudio-pubs-static.s3.amazonaws.com/823013_f17bfacebea440259b61cc19597ee29a.html) with the same columns and number of past employees.
 
 The license in this repository covers the code, not the data.
 
