@@ -25,11 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: docker build -t promotion .
-      - name: Start the API and ask for a prediction
-        run: |
-          docker run -d --name api -p 8000:8000 promotion
-          curl --retry 15 --retry-delay 2 --retry-all-errors -fsS localhost:8000/health
-          curl -fsS localhost:8000/predict -H 'content-type: application/json' -d @tests/example_request.json
-      - if: failure()
-        run: docker logs api
+      - run: docker buildx create --use
+      - name: Build the image, test the API and check the model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/build_and_check.sh promotion pull-request

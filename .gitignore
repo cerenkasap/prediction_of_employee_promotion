@@ -12,3 +12,4 @@ artifacts/
 mlruns/
 mlflow.db
 predictions.csv
+image-artifacts/

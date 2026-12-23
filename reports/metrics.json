@@ -6,6 +6,7 @@
     "max_leaf_nodes": 15
   },
   "threshold": 0.27541997610261026,
+  "data_sha256": "d6d807dc55e88303a559aedac737ce2ed3e82bc0666d350dc33fe2edfba10ce8",
   "rows": {
     "train": 43846,
     "test": 10962
@@ -31,6 +32,7 @@
     0.5365143553273303,
     0.59986058224698
   ],
+  "lowest_impact_ratio": 0.6652138061020144,
   "importance": {
     "avg_training_score": 0.46916166626930006,
     "department": 0.4176000047747449,

@@ -1,6 +1,7 @@
 """Compare models with cross-validation, then score the winner once on held-out employees."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_pre
 
 from promotion import plots
 from promotion.data import FEATURES, RANDOM_STATE, TARGET, load, split
+from promotion.drift import build_profile
 from promotion.evaluate import audit_groups, best_f1_threshold, bootstrap_interval, score
 from promotion.features import make_model
 
@@ -93,11 +95,13 @@ def run(data_path: Path, artifacts: Path, reports: Path, quick: bool = False) ->
                 k.removeprefix("classifier__"): v for k, v in searches[name].best_params_.items()
             },
             "threshold": threshold,
+            "data_sha256": hashlib.sha256(data_path.read_bytes()).hexdigest(),
             "rows": {"train": len(train), "test": len(test)},
             "promotion_rate": float(test[TARGET].mean()),
             "cv_pr_auc": {n: float(s.best_score_) for n, s in searches.items()},
             "test": test_scores,
             "test_pr_auc_95ci": [low, high],
+            "lowest_impact_ratio": float(audit["impact_ratio"].min()),
             "importance": dict(
                 sorted(
                     zip(FEATURES, importance.importances_mean.tolist(), strict=True),
@@ -114,15 +118,18 @@ def run(data_path: Path, artifacts: Path, reports: Path, quick: bool = False) ->
                 "name": name,
                 "test_pr_auc": test_scores["pr_auc"],
                 "sklearn_version": sklearn.__version__,
+                "profile": build_profile(train, out_of_fold),
             },
             artifacts / "model.joblib",
         )
         reports.mkdir(parents=True, exist_ok=True)
-        (reports / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
+        # The copy beside the model lets the release gate judge exactly the model it ships with.
+        for folder in (artifacts, reports):
+            (folder / "metrics.json").write_text(json.dumps(report, indent=2) + "\n")
         audit.round(4).to_csv(reports / "group_audit.csv", index=False)
         plots.save_all(test[TARGET], proba, threshold, report["importance"], reports / "figures")
 
-        mlflow.log_param("selected_model", name)
+        mlflow.log_params({"selected_model": name, "data_sha256": report["data_sha256"]})
         mlflow.log_metrics({f"test_{k}": v for k, v in test_scores.items()})
         mlflow.log_artifacts(str(reports), artifact_path="reports")
         mlflow.log_artifact(str(artifacts / "model.joblib"))

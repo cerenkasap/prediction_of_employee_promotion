@@ -1,0 +1,17 @@
+{
+  "rows": 23490,
+  "status": "stable",
+  "flagged_rate": 0.037,
+  "psi": {
+    "predicted_probability": 0.0031,
+    "recruitment_channel": 0.0021,
+    "region": 0.0019,
+    "avg_training_score": 0.0007,
+    "department": 0.0005,
+    "education": 0.0004,
+    "length_of_service": 0.0004,
+    "previous_year_rating": 0.0002,
+    "no_of_trainings": 0.0001,
+    "awards_won": 0.0
+  }
+}
