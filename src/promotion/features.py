@@ -21,8 +21,9 @@ class DepartmentRelativeScore(TransformerMixin, BaseEstimator):
     """
 
     def fit(self, X: pd.DataFrame, y=None):
-        self.medians_ = X.groupby("department")["avg_training_score"].median()
-        self.overall_median_ = X["avg_training_score"].median()
+        # Plain Python types: a saved pandas object can need pyarrow to load, and the API lacks it.
+        self.medians_ = X.groupby("department")["avg_training_score"].median().to_dict()
+        self.overall_median_ = float(X["avg_training_score"].median())
         return self
 
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
