@@ -132,6 +132,8 @@ curl localhost:8000/predict -H 'content-type: application/json' -d @tests/exampl
 
 Interactive docs are at `localhost:8000/docs`. To use Docker instead, run `docker build -t promotion .` and then `docker run -p 8000:8000 promotion`. The image trains the model while it builds.
 
+To put a release online, run [`deploy/deploy.sh`](deploy/deploy.sh) on a server that already runs [Book Finder](https://github.com/cerenkasap/book-finder). It shares that server's HTTPS proxy and can deploy an older version to roll back.
+
 ## Limits
 
 - The data has no dates, so I can't test on a later year. A random split may look better than real use would.
@@ -144,6 +146,7 @@ Interactive docs are at `localhost:8000/docs`. To use Docker instead, run `docke
 |---|---|
 | `src/promotion/` | Data checks, features, training, evaluation, release gate, drift check, batch scoring and API |
 | `scripts/` | The 2022 leak audit, the gender and age comparison, and the image build and check |
+| `deploy/` | Runs a released image on the server |
 | `reports/` | Metrics, group audit, drift report and figures written by the code |
 | `tests/` | Unit and API tests |
 | `legacy/` | The original 2022 notebooks, scripts and README |
