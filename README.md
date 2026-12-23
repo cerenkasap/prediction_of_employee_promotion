@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/cerenkasap/prediction_of_employee_promotion/actions/workflows/ci.yml/badge.svg)](https://github.com/cerenkasap/prediction_of_employee_promotion/actions/workflows/ci.yml)
 
-Ranks employees for promotion review from HR records. It includes a tested training pipeline, experiment tracking with MLflow, a fairness audit and a prediction API.
+Ranks employees for promotion review from HR records. It includes a tested training pipeline, experiment tracking with MLflow, a fairness audit, a prediction API and an automated release process with quality gates and drift checks.
 
 This is a rebuild of my 2022 project. The first version reported 89% accuracy, but it had a data leak and used a metric that hid the problem. This version finds the leak, measures its effect and fixes it.
 
@@ -41,22 +41,19 @@ Accuracy barely moves, which is why the problem was easy to miss. The effect in 
 
 ```mermaid
 flowchart TB
-    H[(Employee history)] --> C[Clean, validate and split 80/20]
-    C -->|80%| M
-    C -->|20% held out| E
-
-    M[Feature pipeline and 5-fold<br/>model search, logged to MLflow] --> T[Threshold from<br/>out-of-fold predictions]
-
-    T --> E[Score once:<br/>metrics and fairness audit]
-    T --> J[(model.joblib)]
-
-    subgraph serving [Serving]
-        A[FastAPI in Docker<br/>POST /predict]
-        B[Batch ranking of<br/>current employees]
-    end
-
-    J --> A
-    J --> B
+    P([Data or code changes on main]) --> C[Clean, validate and split 80/20]
+    C -->|80%| M[Feature pipeline and 5-fold<br/>model search, logged to MLflow]
+    M --> T[Threshold from<br/>out-of-fold predictions]
+    C -->|20% held out| E[Score once:<br/>metrics and fairness audit]
+    T --> E
+    E --> G{Quality gate}
+    G -->|worse| X[Stop: keep the<br/>released model]
+    G -->|passes| V[(Versioned release:<br/>model, metrics, image)]
+    V -.->|metrics to beat| G
+    V --> A[FastAPI in Docker]
+    V --> B[Batch ranking]
+    A --> L[Live metrics<br/>GET /metrics]
+    B --> D[Drift check against<br/>training data]
 ```
 
 - **Every step that learns from data is inside the pipeline.** Imputation, scaling, encoding and department medians are fitted on training folds only.
@@ -72,6 +69,27 @@ flowchart TB
 | **Gradient boosting** | **0.552** |
 
 Random forest is practically tied. I kept gradient boosting because it scored slightly higher.
+
+## MLOps
+
+| Need | How it works here |
+|---|---|
+| Retraining | [`release-model.yml`](.github/workflows/release-model.yml) retrains when data, code or dependencies change on `main`, or on request |
+| Quality gate | [`gate.py`](src/promotion/gate.py) stops the release if PR-AUC or calibration misses a fixed limit, or if PR-AUC or the lowest group ratio falls clearly below the released model |
+| Versioning | Each [release](https://github.com/cerenkasap/prediction_of_employee_promotion/releases) holds the model, its metrics, its drift report and the hash of its training data, with a matching Docker image |
+| Rollback | Run the image of an earlier version. `GET /health` shows which version is live |
+| Data drift | [`drift.py`](src/promotion/drift.py) compares new data and scores with the training data and exits with an error on a significant shift |
+| Live monitoring | `GET /metrics` reports request times, scores and review suggestions in the Prometheus format |
+
+Pull requests run the same build, gate and drift check, so a worse model is caught before it is merged.
+
+The current employees show no drift: the largest [PSI](reports/drift.json) is 0.003, where 0.1 is the usual level to start watching.
+
+**Choices and limits**
+
+- GitHub Releases acts as the model registry because it needs no server. A team would more likely run a shared MLflow server.
+- The gate compares each model's score on its own held-out set. If the data changes, the two sets differ, so small differences mean little. The gate allows for this with a tolerance of 0.02 PR-AUC.
+- The API only exposes metrics. Nothing collects them or sends alerts yet.
 
 ## Fairness
 
@@ -98,6 +116,8 @@ You need [uv](https://docs.astral.sh/uv/).
 uv sync --all-extras
 uv run python -m promotion.train      # about 90 seconds on 4 cores
 uv run python -m promotion.predict    # ranks data/employees_current.csv
+uv run python -m promotion.drift      # compares it with the training data
+uv run python -m promotion.gate       # checks the model against the release limits
 uv run pytest
 uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
@@ -122,8 +142,8 @@ Interactive docs are at `localhost:8000/docs`. To use Docker instead, run `docke
 
 | Path | Contents |
 |---|---|
-| `src/promotion/` | Data checks, features, training, evaluation, batch scoring and API |
-| `scripts/` | The 2022 leak audit and the gender and age comparison |
-| `reports/` | Metrics, group audit and figures written by the code |
+| `src/promotion/` | Data checks, features, training, evaluation, release gate, drift check, batch scoring and API |
+| `scripts/` | The 2022 leak audit, the gender and age comparison, and the image build and check |
+| `reports/` | Metrics, group audit, drift report and figures written by the code |
 | `tests/` | Unit and API tests |
 | `legacy/` | The original 2022 notebooks, scripts and README |

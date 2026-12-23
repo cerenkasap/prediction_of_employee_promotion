@@ -73,3 +73,19 @@ def test_predict_rejects_invalid_input(client, change):
 
 def test_predict_rejects_empty_batch(client):
     assert client.post("/predict", json=[]).status_code == 422
+
+
+def test_metrics_count_scored_employees(client):
+    def scored():
+        lines = client.get("/metrics").text.splitlines()
+        return next(
+            float(x.split()[1]) for x in lines if x.startswith("promotion_employees_scored_total")
+        )
+
+    before = scored()
+    client.post("/predict", json=[EMPLOYEE, EMPLOYEE])
+    assert scored() == before + 2
+
+
+def test_home_opens_the_interactive_docs(client):
+    assert client.get("/", follow_redirects=False).headers["location"] == "/docs"
