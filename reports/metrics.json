@@ -1,0 +1,45 @@
+{
+  "model": "gradient_boosting",
+  "params": {
+    "l2_regularization": 10.0,
+    "max_iter": 150,
+    "max_leaf_nodes": 15
+  },
+  "threshold": 0.27541997610261026,
+  "rows": {
+    "train": 43846,
+    "test": 10962
+  },
+  "promotion_rate": 0.08520343003101624,
+  "cv_pr_auc": {
+    "baseline": 0.08516170197881441,
+    "logistic_regression": 0.5143095775675375,
+    "random_forest": 0.5496923088115319,
+    "gradient_boosting": 0.5523860028532402
+  },
+  "test": {
+    "pr_auc": 0.5696380620081306,
+    "roc_auc": 0.8231043549154444,
+    "brier": 0.050072568051377886,
+    "precision": 0.8333333333333334,
+    "recall": 0.3854389721627409,
+    "f1": 0.527086383601757,
+    "accuracy": 0.9410691479656997,
+    "flagged_rate": 0.03940886699507389
+  },
+  "test_pr_auc_95ci": [
+    0.5365143553273303,
+    0.59986058224698
+  ],
+  "importance": {
+    "avg_training_score": 0.46916166626930006,
+    "department": 0.4176000047747449,
+    "previous_year_rating": 0.0671392716203351,
+    "awards_won": 0.029787949427491866,
+    "region": 0.014061951697584906,
+    "education": 0.0034869628439009983,
+    "no_of_trainings": 0.0016478665732345132,
+    "recruitment_channel": 0.0008528168213057463,
+    "length_of_service": 0.0006441898689057868
+  }
+}

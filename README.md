@@ -1,180 +1,121 @@
-## Prediction of Employee Promotion - Binary Classification 🏆: Project Overview
+# Employee promotion model
 
-Created a model that can classify an employee promotion with **(89.49% Accuracy)**.
+[![CI](https://github.com/cerenkasap/prediction_of_employee_promotion/actions/workflows/ci.yml/badge.svg)](https://github.com/cerenkasap/prediction_of_employee_promotion/actions/workflows/ci.yml)
 
-Used two datasets: PromosSample.csv as historical data with **54808 examples** and test.csv as current data **23490 examples** using pandas library in python.
+Ranks employees for promotion review from HR records. It includes a tested training pipeline, experiment tracking with MLflow, a fairness audit and a prediction API.
 
-Applied **Logistic Regression, Support Vector Classifier, Random Forest Classifier, Bernoulli Naive Bayes**, and **KNeighborsClassifier** and optimized using **GridSearchCV** to find the best model.
+This is a rebuild of my 2022 project. The first version reported 89% accuracy, but it had a data leak and used a metric that hid the problem. This version finds the leak, measures its effect and fixes it.
 
-### Code Used
+## Results
 
-Python version: *Python 3.7.11* 
+Only 8.5% of employees are promoted, so a model that says "nobody" is already 91.5% accurate. I use precision, recall and PR-AUC instead of accuracy.
 
-Packages: *pandas, o seaborn, matplotlib, numpy, scikit-learn, pickle, and SMOTE*
+Both models below are scored on the same 10,962 held-out employees:
 
-### Resources Used
+| | 2022 model, leak removed | This version |
+|---|---:|---:|
+| Precision (flagged employees who were promoted) | 35% | **83%** |
+| Recall (promoted employees who were flagged) | 36% | **39%** |
+| PR-AUC (picking at random scores 0.085) | 0.31 | **0.57** |
 
-[Machine Learning Yearning by Andrew Ng](https://www.goodreads.com/en/book/show/30741739-machine-learning-yearning)
+The 95% bootstrap interval for the new PR-AUC is 0.54 to 0.60.
 
-[Calculating the missing value ratio](https://www.analyticsvidhya.com/blog/2021/04/beginners-guide-to-missing-value-ratio-and-its-implementation/)
+![Precision and recall curve](reports/figures/precision_recall.png)
 
-[Binary classification project with similar dataset](https://www.kaggle.com/code/avi111297/eda-on-employee-promo-pred-got-93-6-accuracy)
+The model is reliable about a clear group of strong candidates and misses about 6 in 10 promotions. The available columns do not explain those cases well.
 
-[Binary classification project with similar dataset](https://www.kaggle.com/code/amulya9/predict-employee-promotion-result/notebook)
+## What was wrong in 2022
 
-## Data Collection
-Used historical dataset with 13 columns:
+The old code used SMOTE to create synthetic promoted employees, and split the data into training and test sets afterwards. Synthetic copies of the same people ended up on both sides, and half of the test set was "promoted" instead of 8.5%.
 
-|Column name           |Variable type|
-| -------------        |:-----------:|                       
-|employee_id           |Numerical  |
-|department            |Categorical |
-|region                |Categorical|
-|education             |Categorical |
-|gender                |Categorical |
-|recruitment_channel   |Categorical|
-|no_of_trainings       |Numerical |
-|age                   |Numerical|
-|previous_year_rating  |Numerical|
-|length_of_service     |Numerical|
-|awards_won?           |Categorical|
-|avg_training_score    |Numerical|
-|is_promoted           |Categorical|
+[`scripts/audit_2022_model.py`](scripts/audit_2022_model.py) reruns the 2022 settings both ways:
 
-## Data Cleaning
-After pulling the data, I cleaned up the both datasets (historical and current) to reduce noise in the datasets. The changes were made follows:
+| Order of steps | Precision | Recall | Accuracy |
+|---|---:|---:|---:|
+| Oversample, then split (2022) | 93% | 85% | 89.6% |
+| Split, then oversample the training part | 35% | 36% | 88.8% |
 
-* Removed duplicates if there are any based on the "employee_id" column, 
-* Checked null values and their ratio, and none of the variables are removed since their ratio is quite small,
+Accuracy barely moves, which is why the problem was easy to miss. The effect in use was large: the 2022 model predicted 13,902 promotions among 23,490 current employees (59%). This version suggests 868 (3.7%) for review.
 
-![ratio_of_missing_values](https://user-images.githubusercontent.com/45776621/163044237-07e1e921-c30b-4775-bf84-01408cd17965.png)
+## How it works
 
-* Filled missing values of 'previous_year_rating' with mean based on 'awards_won?', 'education' and 'recruitment_channel' with most frequent value based on 'department', and 'gender' with mode based on 'awards_won? in the historical dataset,
-* Filled missing values of 'previous_year_rating' on the current dataset with mean based on 'awards_won?' from the historical dataset, and 'education' on the current dataset with most frequent value based on 'department' from historical dataset,
-* Replaced Bachelors with Bachelor's in 'education' column for consistency,
+```mermaid
+flowchart LR
+    A[HR records] --> B[Clean and validate]
+    B --> C[Split 80/20]
+    C -->|train| D[5-fold model search]
+    D --> E[Pick threshold on<br/>out-of-fold predictions]
+    E --> F[Score once on<br/>held-out 20%]
+    E --> G[Saved model]
+    G --> H[API]
+    G --> I[Batch ranking]
+```
 
-**Before:**
+- **Every step that learns from data is inside the pipeline.** Imputation, scaling, encoding and department medians are fitted on training folds only.
+- **Training score is compared with the department.** The median is about 50 in HR and 85 in Analytics, so the same score means different things.
+- **A missing rating is kept as a signal.** All 4,124 missing ratings belong to first-year employees.
+- **There is no oversampling.** Gradient boosting works on the original class balance, and its probabilities stay [close to the observed rates](reports/figures/calibration.png). The threshold handles the imbalance.
 
-![Before](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/education_col_before.png)
+| Model | Cross-validated PR-AUC |
+|---|---:|
+| Always predict the base rate | 0.085 |
+| Logistic regression | 0.514 |
+| Random forest | 0.550 |
+| **Gradient boosting** | **0.552** |
 
-**After:**
+Random forest is practically tied. I kept gradient boosting because it scored slightly higher.
 
-![After](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/education_col_after.png)
+## Fairness
 
-* Replaced FEMALE, Female, and female variables with f and MALE, Male, and male with m in 'gender' column for consistency,
+The model never sees gender or age, and the API rejects requests that include them. Leaving both out costs 0.004 PR-AUC in cross-validation, which is less than the variation between folds.
 
-**Before:**
+Leaving a column out does not guarantee equal outcomes, so the audit compares groups on the held-out employees:
 
-![Before](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/gender_col_before.png)
+| Group | Employees | Actually promoted | Flagged | Ratio to most-flagged group |
+|---|---:|---:|---:|---:|
+| Women | 3,183 | 9.6% | 4.4% | 1.00 |
+| Men | 7,778 | 8.1% | 3.8% | 0.85 |
+| Under 30 | 2,866 | 8.2% | 4.0% | 0.97 |
+| 30-39 | 5,647 | 9.1% | 4.1% | 1.00 |
+| 40-49 | 1,796 | 8.0% | 3.6% | 0.87 |
+| **50+** | 653 | 6.6% | 2.8% | **0.67** |
 
-**After:**
+Employees aged 50 and over fall below the common 0.8 warning line. They were also promoted less often in the historical data, and the group is small, so this needs investigation before any real use.
 
-![After](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/gender_col_after.png)
+## Run it
 
-## Exploratory Data Analysis
-Visualized the cleaned data to see the trends.
+You need [uv](https://docs.astral.sh/uv/).
 
-* Created Donut chart for is_promoted data. It looks like the data is imbalanced and needs to be balanced.
-![Donut_Chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/donut_chart.png)
+```bash
+uv sync --all-extras
+uv run python -m promotion.train      # about 90 seconds on 4 cores
+uv run python -m promotion.predict    # ranks data/employees_current.csv
+uv run pytest
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
 
-* Created pie charts and stacked bar chart for categorical variables:
-**department** variable:
-![Pie_Chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/department_piechart.png)
-![Percentage](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/department_percentage.png)
+Start the API and send it an employee:
 
-**recruitment_channel** variable:
-![Pie_Chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/recruitment_channel_piechart.png)
-![Percentage](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/recruitment_channel_dist.png)
-
-**education** variable:
-![Pie_Chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/education_piechart.png)
-![Percentage](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/education_dist.png)
-
-**gender** variable:
-![Pie_Chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/gender_piechart.png)
-![Percentage](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/gender_dist.png)
-
-* Created bar graphs and stacked bar chart for numerical variables:
-
-**age** variable:
-![Bar_chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/age.png)
-![Dist](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/age_dist.png)
-
-**previous_year_rating** variable:
-
-![Bar_chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/previous_year_ratings.png)
-![Dist](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/previous_year_ratings_dist.png)
-
-## Feature Engineering
-
-Categorical variables are encoded, numerical ones are normalized, and 'employee_id' variable is removed from both datasets.
-
-Data were balanced by applying SMOTE, and visualized by the donut chart:
-
-![Donut_Chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/donut_chart_after_resampling.png)
-
-## Model Building
-Data were split into **train (80%)** and **test (20%)** sets.
-
-I used six models *(Decision Tree Classifier, Logistic Regression, Support Vector Classifier, Random Forest Classifier, Bernoulli Bayes, and KNeighborsClassifier)* to predict the sentiment and evaluated them by using *Accuracy*.
-
-## Model Performance Evalution
-
-I used six models *(Decision Tree Classifier, Logistic Regression, Support Vector Classifier, Random Forest Classifier, Bernoulli Bayes, and KNeighborsClassifier)* to predict the sentiment and evaluated them by using *Accuracy*.
-
-Random Forest Classifier model performed better than any other models in this project but after tuning the parameters the accuracy dropped to 78% so that's why I used Decision Tree model as it is the second-highest score.
-
-|Model                      |Cross Validation Accuracy Score|                      
-| -------------             |:-----------------:|                       
-|Decision Tree              |0.9272768163134083|
-|Logistic Regression        |0.7748373591096378|
-|Support Vector Classifier  |0.844780678076086|
-|Random Forest Classifier   |0.9496770892385463|
-|Naive Bayes                |0.6916930889263052|
-|K-Neighbots                |0.8362169216009582|
-
-## Hyperparameter Tuning
-I got the best accuracy **88.43%** with GridSearchCV and find the optimal hyperparameters.
-
-## Best Model
-Applied Decision Tree model with the optimal hyperparameters and got **89.49%** Test Accuracy score.
-
-## Save model
-This model is pickled so that it is saved on disk as **model_file.p.**
-
-## Feature Importances
-'previous_year_rating', 'avg_training_score', and 'length_of_service' features have the most impact when it comes to deciding if the employee gets promoted or not. 
-
-
-![](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/feature_importances.png)
-
-## Predictions for current data
-
-When we apply our model to current dataset, we can expect 13902 current employees to get promotions while 9588 employees do not get, the donut chart shows the distribution of getting promoted.
-
-![Donut_Chart](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/pred_donut_chart.png)
-
-## Confusion Matrix
-The Confusion Matrix below shows that our model needs to be improved to predict promotions better.
-
-![alt text](https://github.com/cerenkasap/prediction_of_employee_promotion/blob/main/images/confusion_matrix.png "Confusion Matrix of Prediction of Employee promotion")
-
-We estimate the bias as **8.05%** and variance as **1.46%** (10.51-8.05). This classifier is fitting the training set poorly with 8.05% error, but its error on the test set is barely higher than the training error.
-
-The classifier therefore has **high bias,** but **low variance.**
-
-We can say that the algorithm is **underfitting.**
-
-|Data     |Accuracy Score (%)  |Error (%)|                    
-| --------|:----------------   |-------:| 
-|Training | 91.95              |8.05|
-|Test     | 89.49              |10.51|
-
-## Bias vs. Varince tradeoff
-**Adding input features** might help to reduce bias on the model.
-
-## Notes
-**Error Analysis** should be performed to understand the underlying causes of the error (missclassification).
-
-
-Thanks for reading :) 
+```bash
+uv run uvicorn promotion.api:app
+curl localhost:8000/predict -H 'content-type: application/json' -d @tests/example_request.json
+# [{"probability":0.6668376152581464,"suggest_review":true}]
+```
+
+Interactive docs are at `localhost:8000/docs`. To use Docker instead, run `docker build -t promotion .` and then `docker run -p 8000:8000 promotion`. The image trains the model while it builds.
+
+## Limits
+
+- The data has no dates, so I can't test on a later year. A random split may look better than real use would.
+- The model learns who *was* promoted, including any bias in those decisions. It does not measure who deserved it.
+- It is a learning project. A score like this should only suggest people for a human to review, never decide.
+
+## Repository
+
+| Path | Contents |
+|---|---|
+| `src/promotion/` | Data checks, features, training, evaluation, batch scoring and API |
+| `scripts/` | The 2022 leak audit and the gender and age comparison |
+| `reports/` | Metrics, group audit and figures written by the code |
+| `tests/` | Unit and API tests |
+| `legacy/` | The original 2022 notebooks, scripts and README |
