@@ -40,15 +40,23 @@ Accuracy barely moves, which is why the problem was easy to miss. The effect in 
 ## How it works
 
 ```mermaid
-flowchart LR
-    A[HR records] --> B[Clean and validate]
-    B --> C[Split 80/20]
-    C -->|train| D[5-fold model search]
-    D --> E[Pick threshold on<br/>out-of-fold predictions]
-    E --> F[Score once on<br/>held-out 20%]
-    E --> G[Saved model]
-    G --> H[API]
-    G --> I[Batch ranking]
+flowchart TB
+    H[(Employee history)] --> C[Clean, validate and split 80/20]
+    C -->|80%| M
+    C -->|20% held out| E
+
+    M[Feature pipeline and 5-fold<br/>model search, logged to MLflow] --> T[Threshold from<br/>out-of-fold predictions]
+
+    T --> E[Score once:<br/>metrics and fairness audit]
+    T --> J[(model.joblib)]
+
+    subgraph serving [Serving]
+        A[FastAPI in Docker<br/>POST /predict]
+        B[Batch ranking of<br/>current employees]
+    end
+
+    J --> A
+    J --> B
 ```
 
 - **Every step that learns from data is inside the pipeline.** Imputation, scaling, encoding and department medians are fitted on training folds only.

@@ -1,3 +1,5 @@
+import pickle
+
 import numpy as np
 import pytest
 from sklearn.linear_model import LogisticRegression
@@ -63,3 +65,8 @@ def test_audit_compares_groups_to_the_most_flagged(fitted):
     table = audit_groups(test, test[TARGET], proba, 0.2)
     assert set(table["attribute"]) == {"gender", "age_band"}
     assert (table.groupby("attribute")["impact_ratio"].max() == 1).all()
+
+
+def test_saved_model_loads_without_pyarrow(fitted):
+    pytest.importorskip("pyarrow")  # pandas only stores text as pyarrow when it is installed
+    assert b"pyarrow" not in pickle.dumps(fitted[0])
