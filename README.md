@@ -4,6 +4,8 @@
 
 Ranks employees for promotion review from HR records. It includes a tested training pipeline, experiment tracking with MLflow, a fairness audit, a prediction API and an automated release process with quality gates and drift checks.
 
+**[Try the live API](https://promotion.cerenkasap.ca/docs):** open `POST /predict`, choose "Try it out", then "Execute". The example is already filled in.
+
 This is a rebuild of my 2022 project. The first version reported 89% accuracy, but it had a data leak and used a metric that hid the problem. This version finds the leak, measures its effect and fixes it.
 
 ## Results
@@ -89,7 +91,7 @@ The current employees show no drift: the largest [PSI](reports/drift.json) is 0.
 
 - GitHub Releases acts as the model registry because it needs no server. A team would more likely run a shared MLflow server.
 - The gate compares each model's score on its own held-out set. If the data changes, the two sets differ, so small differences mean little. The gate allows for this with a tolerance of 0.02 PR-AUC.
-- The API only exposes metrics. Nothing collects them or sends alerts yet.
+- The API only exposes metrics, and the deploy script blocks them from the internet. Nothing collects them or sends alerts yet.
 
 ## Fairness
 
@@ -132,7 +134,7 @@ curl localhost:8000/predict -H 'content-type: application/json' -d @tests/exampl
 
 Interactive docs are at `localhost:8000/docs`. To use Docker instead, run `docker build -t promotion .` and then `docker run -p 8000:8000 promotion`. The image trains the model while it builds.
 
-To put a release online, run [`deploy/deploy.sh`](deploy/deploy.sh) on a server that already runs [Book Finder](https://github.com/cerenkasap/book-finder). It shares that server's HTTPS proxy and can deploy an older version to roll back.
+The live API runs on a small cloud server. To put a new release online, run [`deploy/deploy.sh`](deploy/deploy.sh) on a server that already runs [Book Finder](https://github.com/cerenkasap/book-finder). It shares that server's HTTPS proxy and can deploy an older version to roll back.
 
 ## Limits
 
