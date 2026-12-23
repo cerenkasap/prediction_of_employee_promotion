@@ -136,6 +136,12 @@ Interactive docs are at `localhost:8000/docs`. To use Docker instead, run `docke
 
 The live API runs on a small cloud server. To put a new release online, run [`deploy/deploy.sh`](deploy/deploy.sh) on a server that already runs [Book Finder](https://github.com/cerenkasap/book-finder). It shares that server's HTTPS proxy and can deploy an older version to roll back.
 
+## Data
+
+The data comes from Kaggle: 54,808 past employees with a promotion result, and 23,490 current employees without one. Several copies of this dataset exist there. [This one](https://www.kaggle.com/muhammadimran112233/employees-evaluation-for-promotion) appears to match, based on a [published analysis](https://rstudio-pubs-static.s3.amazonaws.com/823013_f17bfacebea440259b61cc19597ee29a.html) with the same columns and number of past employees.
+
+The license in this repository covers the code, not the data.
+
 ## Limits
 
 - The data has no dates, so I can't test on a later year. A random split may look better than real use would.
