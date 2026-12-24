@@ -7,7 +7,8 @@ COPY pyproject.toml uv.lock README.md ./
 COPY src src
 RUN uv sync --locked --no-dev --extra train
 COPY data data
-RUN uv run --no-sync python -m promotion.train
+RUN uv run --no-sync python -m promotion.train \
+ && uv run --no-sync python -m promotion.drift --out artifacts/drift.json
 
 FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv

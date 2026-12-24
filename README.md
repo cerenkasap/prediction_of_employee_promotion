@@ -4,7 +4,9 @@
 
 Ranks employees for promotion review from HR records. It includes a tested training pipeline, experiment tracking with MLflow, a fairness audit, a prediction API and an automated release process with quality gates and drift checks.
 
-**[Try the live API](https://promotion.cerenkasap.ca/docs):** open `POST /predict`, choose "Try it out", then "Execute". The example is already filled in.
+**[Try the live demo](https://promotion.cerenkasap.ca):** describe an employee, then see the model's answer and what drove it. There is also an [API](https://promotion.cerenkasap.ca/docs).
+
+[![The demo page: an employee form next to the model's answer and the facts that drove it](docs/demo.png)](https://promotion.cerenkasap.ca)
 
 This is a rebuild of my 2022 project. The first version reported 89% accuracy, but it had a data leak and used a metric that hid the problem. This version finds the leak, measures its effect and fixes it.
 
@@ -52,7 +54,7 @@ flowchart TB
     G -->|worse| X[Stop: keep the<br/>released model]
     G -->|passes| V[(Versioned release:<br/>model, metrics, image)]
     V -.->|metrics to beat| G
-    V --> A[FastAPI in Docker]
+    V --> A[FastAPI in Docker:<br/>demo page and API]
     V --> B[Batch ranking]
     A --> L[Live metrics<br/>GET /metrics]
     B --> D[Drift check against<br/>training data]
@@ -62,6 +64,7 @@ flowchart TB
 - **Training score is compared with the department.** The median is about 50 in HR and 85 in Analytics, so the same score means different things.
 - **A missing rating is kept as a signal.** All 4,124 missing ratings belong to first-year employees.
 - **There is no oversampling.** Gradient boosting works on the original class balance, and its probabilities stay [close to the observed rates](reports/figures/calibration.png). The threshold handles the imbalance.
+- **Each answer is explained with exact Shapley values.** [`explain.py`](src/promotion/explain.py) measures how much each fact moves the prediction away from the average of 60 past employees. With 8 facts there are only 256 combinations, so it tries them all instead of estimating. Department and training score count as one fact, because a score only means something next to its department.
 
 | Model | Cross-validated PR-AUC |
 |---|---:|
@@ -132,7 +135,7 @@ curl localhost:8000/predict -H 'content-type: application/json' -d @tests/exampl
 # [{"probability":0.6668376152581464,"suggest_review":true}]
 ```
 
-Interactive docs are at `localhost:8000/docs`. To use Docker instead, run `docker build -t promotion .` and then `docker run -p 8000:8000 promotion`. The image trains the model while it builds.
+The demo page is at `localhost:8000` and the API docs are at `localhost:8000/docs`. To use Docker instead, run `docker build -t promotion .` and then `docker run -p 8000:8000 promotion`. The image trains the model while it builds.
 
 The live API runs on a small cloud server. To put a new release online, run [`deploy/deploy.sh`](deploy/deploy.sh) on a server that already runs [Book Finder](https://github.com/cerenkasap/book-finder). It shares that server's HTTPS proxy and can deploy an older version to roll back.
 
@@ -152,7 +155,7 @@ The license in this repository covers the code, not the data.
 
 | Path | Contents |
 |---|---|
-| `src/promotion/` | Data checks, features, training, evaluation, release gate, drift check, batch scoring and API |
+| `src/promotion/` | Data checks, features, training, evaluation, release gate, drift check, batch scoring, explanations, API and demo page |
 | `scripts/` | The 2022 leak audit, the gender and age comparison, and the image build and check |
 | `deploy/` | Runs a released image on the server |
 | `reports/` | Metrics, group audit, drift report and figures written by the code |

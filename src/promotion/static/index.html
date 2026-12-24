@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Promotion review model</title>
+<meta name="description" content="Describe an employee and see whether a machine learning model would suggest them for promotion review, and why.">
+<meta property="og:title" content="Promotion review model">
+<meta property="og:description" content="Describe an employee and see whether a machine learning model would suggest them for promotion review, and why.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='56' width='22' height='36' rx='5' fill='%2362bdec'/><rect x='39' y='34' width='22' height='58' rx='5' fill='%238c7cc9'/><rect x='70' y='8' width='22' height='84' rx='5' fill='%2355c97a'/></svg>">
+<link rel="stylesheet" href="/static/demo.css">
+</head>
+<body>
+<header class="hero wrap">
+  <h1>Who gets a promotion review?</h1>
+  <p>Describe an employee. The model estimates their chance of promotion and shows what drove it.</p>
+  <div class="chips" id="examples" role="group" aria-label="Example employees"></div>
+</header>
+
+<main class="wrap">
+  <div class="demo">
+    <form class="card" id="form" autocomplete="off">
+      <h2>The employee</h2>
+      <label for="department">Department</label>
+      <select id="department"></select>
+
+      <div class="field-head"><label for="score">Average training score</label><output id="score-out" for="score"></output></div>
+      <div class="slider">
+        <input id="score" type="range" min="39" max="99" step="1">
+        <span class="typical" id="typical"><span id="typical-label"></span></span>
+      </div>
+
+      <div class="field-head"><label for="service">Years at the company</label><output id="service-out" for="service"></output></div>
+      <input id="service" type="range" min="1" max="20" step="1">
+
+      <fieldset>
+        <legend>Last year's rating</legend>
+        <div class="segments" id="rating"></div>
+        <p class="hint" id="no-rating" hidden>First-year employees have no rating yet.</p>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" id="award"> Won an award last year</label>
+
+      <details>
+        <summary>More details</summary>
+        <label for="region">Region</label>
+        <select id="region"></select>
+        <label for="education">Education</label>
+        <select id="education"></select>
+        <label for="channel">Recruited through</label>
+        <select id="channel"></select>
+        <label for="trainings">Trainings taken last year</label>
+        <select id="trainings"></select>
+      </details>
+      <p class="hint">The model never asks for gender or age.</p>
+      <p class="mini" id="mini" aria-hidden="true"></p>
+    </form>
+
+    <section class="card result" aria-labelledby="result-title">
+      <h2 id="result-title">The model's answer</h2>
+      <div id="answer" aria-live="polite">
+        <p class="verdict" id="verdict">Loading the model</p>
+        <p class="big"><span id="chance">–</span> <small>chance of promotion</small></p>
+      </div>
+      <div class="gauge" aria-hidden="true">
+        <div class="fill" id="fill"></div>
+        <div class="mark" id="mark"><span id="mark-label"></span></div>
+      </div>
+      <p class="hint" id="percentile"></p>
+
+      <h3>What drove it</h3>
+      <p class="hint" id="drivers-note"></p>
+      <ul class="drivers" id="drivers"></ul>
+      <div class="legend" aria-hidden="true"><span class="down"></span>Lowers the chance <span class="up"></span>Raises the chance</div>
+    </section>
+  </div>
+
+  <section class="band">
+    <h2>If the model flags 100 people, how many were really promoted?</h2>
+    <div class="compare">
+      <figure>
+        <div class="dots" id="dots-old" role="img"></div>
+        <figcaption><strong>35</strong> of 100 with my 2022 model, after removing a data leak that made it look 93% precise</figcaption>
+      </figure>
+      <figure>
+        <div class="dots" id="dots-new" role="img"></div>
+        <figcaption><strong id="precision"></strong> of 100 with this model, tested on <span id="test-rows"></span> employees it had never seen</figcaption>
+      </figure>
+    </div>
+    <p class="hint">The model is careful rather than complete: it finds about <span id="recall"></span> of every 100 real promotions. Picking at random, about <span id="base"></span> of 100 would be right.</p>
+  </section>
+
+  <section class="band">
+    <h2>How a model earns its place here</h2>
+    <p>Every change to the data or code retrains the model. These are the live model's results against the release limits, shown as lines.</p>
+    <div class="checks" id="checks"></div>
+    <p class="live"><span class="dot"></span>Live now: <strong id="version"></strong> <a id="release" hidden>See its release</a></p>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>A learning project by Ceren Kasap, built on a public Kaggle dataset. Don't use it for decisions about real people.</p>
+  <p><a href="https://github.com/cerenkasap/prediction_of_employee_promotion">Code and evaluation</a> <a href="/docs">API</a></p>
+</footer>
+<script src="/static/demo.js"></script>
+</body>
+</html>
