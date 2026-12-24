@@ -17,7 +17,10 @@ trap 'docker logs "$container" | tail -40; docker rm -f "$container" >/dev/null'
 
 curl --retry 15 --retry-delay 2 --retry-all-errors -fsS localhost:8000/health
 curl -fsS localhost:8000/predict -H 'content-type: application/json' -d @tests/example_request.json
-curl -fsS localhost:8000/metrics | grep '^promotion_employees_scored_total 1.0'
+curl -fsS localhost:8000/explain -H 'content-type: application/json' -d "$(jq '.[0]' tests/example_request.json)"
+curl -fsS localhost:8000/model | jq -e '.metrics and .drift' >/dev/null
+curl -fsS localhost:8000/ | grep -q '<title>'
+curl -fsS localhost:8000/metrics | grep '^promotion_employees_scored_total 2.0'
 
 # The newest release holds the metrics to beat. Before the first release there are none.
 released=$(mktemp)
