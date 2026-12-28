@@ -1,10 +1,13 @@
 import joblib
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from sklearn.linear_model import LogisticRegression
 
 from promotion.api import app
 from promotion.data import FEATURES, TARGET, clean
+from promotion.drift import build_profile
+from promotion.explain import sample_background
 from promotion.features import make_model
 from promotion.predict import rank
 
@@ -25,7 +28,16 @@ EMPLOYEE = {
 def bundle(raw):
     df = clean(raw)
     model = make_model(LogisticRegression()).fit(df[FEATURES], df[TARGET])
-    return {"model": model, "threshold": 0.3, "name": "test-model", "test_pr_auc": 0.5}
+    scores = model.predict_proba(df[FEATURES])[:, 1]
+    return {
+        "model": model,
+        "threshold": 0.3,
+        "name": "test-model",
+        "test_pr_auc": 0.5,
+        "profile": build_profile(df, scores),
+        "background": sample_background(df),
+        "score_percentiles": np.percentile(scores, range(101)).tolist(),
+    }
 
 
 @pytest.fixture(scope="module")
@@ -87,5 +99,24 @@ def test_metrics_count_scored_employees(client):
     assert scored() == before + 2
 
 
-def test_home_opens_the_interactive_docs(client):
-    assert client.get("/", follow_redirects=False).headers["location"] == "/docs"
+def test_demo_page_and_its_files_are_served(client):
+    page = client.get("/").text
+    assert "Who gets a promotion review?" in page
+    for path in ("/static/demo.css", "/static/demo.js"):
+        assert path in page
+        assert client.get(path).status_code == 200
+
+
+def test_explain_agrees_with_predict(client):
+    explained = client.post("/explain", json=EMPLOYEE).json()
+    [predicted] = client.post("/predict", json=[EMPLOYEE]).json()
+    assert explained["probability"] == pytest.approx(predicted["probability"])
+    total = explained["average"] + sum(explained["contributions"].values())
+    assert total == pytest.approx(explained["probability"])
+    assert 0 <= explained["percentile"] <= 100
+
+
+def test_model_card_works_without_report_files(client):
+    card = client.get("/model").json()
+    assert card["choices"]["department"] == ["Analytics", "HR"]
+    assert card["metrics"] is None

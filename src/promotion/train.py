@@ -7,6 +7,7 @@ from pathlib import Path
 
 import joblib
 import mlflow
+import numpy as np
 import pandas as pd
 import sklearn
 from sklearn.dummy import DummyClassifier
@@ -19,6 +20,7 @@ from promotion import plots
 from promotion.data import FEATURES, RANDOM_STATE, TARGET, load, split
 from promotion.drift import build_profile
 from promotion.evaluate import audit_groups, best_f1_threshold, bootstrap_interval, score
+from promotion.explain import sample_background
 from promotion.features import make_model
 
 CANDIDATES = {
@@ -119,6 +121,8 @@ def run(data_path: Path, artifacts: Path, reports: Path, quick: bool = False) ->
                 "test_pr_auc": test_scores["pr_auc"],
                 "sklearn_version": sklearn.__version__,
                 "profile": build_profile(train, out_of_fold),
+                "background": sample_background(train),
+                "score_percentiles": np.percentile(out_of_fold, range(101)).tolist(),
             },
             artifacts / "model.joblib",
         )
