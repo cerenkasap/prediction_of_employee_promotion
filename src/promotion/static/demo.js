@@ -200,10 +200,11 @@ function showModel() {
     const right = Math.round(metrics.test.precision * 100);
     $("precision").textContent = right;
     $("recall").textContent = Math.round(metrics.test.recall * 100);
-    $("base").textContent = Math.round(metrics.promotion_rate * 100);
+    const random = Math.round(metrics.promotion_rate * 100);
+    $("base").textContent = random;
     $("test-rows").textContent = metrics.rows.test.toLocaleString("en");
-    dots("dots-old", 35, "35 of 100 dots filled");
-    dots("dots-new", right, `${right} of 100 dots filled`);
+    dots("dots-random", random, `${random} of 100 dots filled`);
+    dots("dots-model", right, `${right} of 100 dots filled`);
   }
   const checks = [];
   if (metrics) {

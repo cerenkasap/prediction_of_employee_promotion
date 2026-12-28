@@ -76,18 +76,18 @@
   </div>
 
   <section class="band">
-    <h2>If the model flags 100 people, how many were really promoted?</h2>
+    <h2>Out of 100 people picked, how many were really promoted?</h2>
     <div class="compare">
       <figure>
-        <div class="dots" id="dots-old" role="img"></div>
-        <figcaption><strong>35</strong> of 100 with my 2022 model, after removing a data leak that made it look 93% precise</figcaption>
+        <div class="dots" id="dots-random" role="img"></div>
+        <figcaption><strong id="base"></strong> of 100 when picking people at random</figcaption>
       </figure>
       <figure>
-        <div class="dots" id="dots-new" role="img"></div>
+        <div class="dots" id="dots-model" role="img"></div>
         <figcaption><strong id="precision"></strong> of 100 with this model, tested on <span id="test-rows"></span> employees it had never seen</figcaption>
       </figure>
     </div>
-    <p class="hint">The model is careful rather than complete: it finds about <span id="recall"></span> of every 100 real promotions. Picking at random, about <span id="base"></span> of 100 would be right.</p>
+    <p class="hint">The model is careful rather than complete: it finds about <span id="recall"></span> of every 100 real promotions.</p>
   </section>
 
   <section class="band">
